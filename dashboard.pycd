@@ -1,0 +1,90 @@
+import tkinter as tk
+from tkinter import Toplevel
+from PIL import Image, ImageTk
+import cv2
+
+class Dashboard(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("Image Processing Dashboard")
+        self.geometry("800x600")
+        
+        # Label to display the live camera feed
+        self.live_label = tk.Label(self, text="Camera Feed Loading...", bg="black")
+        self.live_label.pack(expand=True, fill="both")
+        
+        # Track the popup grid window for captured/filtered images
+        self.dashboard_window = None
+
+    def show_live(self, frame):
+        """
+        Converts the OpenCV BGR frame to RGB and updates the Tkinter UI live.
+        """
+        try:
+            # OpenCV captures in BGR, Tkinter/PIL needs RGB
+            rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            
+            # Resize frame to fit the window while maintaining aspect ratio
+            # (Adjust dimensions as desired)
+            resized_frame = cv2.resize(rgb_frame, (640, 480))
+            
+            # Convert frame array to PIL Image and then to ImageTk
+            img = Image.fromarray(resized_frame)
+            img_tk = ImageTk.PhotoImage(image=img)
+            
+            # Update the main GUI label
+            self.live_label.config(image=img_tk, text="")
+            self.live_label.image = img_tk  # Keep a reference to prevent garbage collection
+            
+            # Let Tkinter process pending window events & update the GUI
+            self.update_idletasks()
+            self.update()
+        except Exception as e:
+            print(f"Error updating live frame: {e}")
+
+    def show_dashboard(self, images):
+        """
+        Opens a new window containing a 4x4 grid displaying all 16 filtered images.
+        """
+        # If an existing dashboard window is open, close it to refresh
+        if self.dashboard_window is not None and self.dashboard_window.winfo_exists():
+            self.dashboard_window.destroy()
+            
+        self.dashboard_window = Toplevel(self)
+        self.dashboard_window.title("Captured Filter Gallery")
+        self.dashboard_window.geometry("1000x800")
+        
+        cols = 4  # 4x4 Grid Layout
+        
+        for idx, (title, img_data) in enumerate(images):
+            if img_data is None:
+                continue
+                
+            # Detect if image is grayscale (2D array) or color (3D array)
+            if len(img_data.shape) == 2:
+                rgb_img = cv2.cvtColor(img_data, cv2.COLOR_GRAY2RGB)
+            else:
+                rgb_img = cv2.cvtColor(img_data, cv2.COLOR_BGR2RGB)
+                
+            # Resize images to fit neatly inside the grid blocks
+            resized_img = cv2.resize(rgb_img, (220, 160))
+            pil_img = Image.fromarray(resized_img)
+            img_tk = ImageTk.PhotoImage(image=pil_img)
+            
+            # Frame wrapper for each grid item (contains image + label)
+            frame_container = tk.Frame(self.dashboard_window, bd=1, relief="solid")
+            row = idx // cols
+            col = idx % cols
+            frame_container.grid(row=row, column=col, padx=10, pady=10)
+            
+            # Text label
+            title_lbl = tk.Label(frame_container, text=title, font=("Helvetica", 9, "bold"))
+            title_lbl.pack()
+            
+            # Visual image
+            img_lbl = tk.Label(frame_container, image=img_tk)
+            img_lbl.image = img_tk  # Keep reference
+            img_lbl.pack()
+            
+        # Update the popup window instantly
+        self.dashboard_window.update()
